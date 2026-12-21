@@ -13,6 +13,7 @@ import { startPubSub, stopPubSub } from '../server/pubsub.js';
 import { startSimulator, stopSimulator, bowlOneBall, runControl } from '../server/simulator.js';
 import { buildScorecard } from '../server/scoreboard.js';
 import { resetRateLimits } from '../server/rateLimit.js';
+import { setupPush } from '../server/push.js';
 
 let server;
 let port;
@@ -43,6 +44,7 @@ beforeAll(async () => {
     role: 'admin',
   });
 
+  await setupPush();
   await startPubSub((event) => {
     if (event.control) runControl(event.control);
     else broadcastLocal(event.matchId, event.message);
@@ -254,6 +256,9 @@ describe('ask the match', () => {
     expect(res.status).toBe(200);
     expect(typeof res.body.answer).toBe('string');
     expect(res.body.answer).toMatch(/top scorer/);
+    // It also says which data it used.
+    expect(res.body.basedOn.seq).toBeGreaterThan(0);
+    expect(res.body.source).toBe('rules'); // no AI key in tests
   });
 
   it('refuses questions the data cannot answer', async () => {
@@ -305,5 +310,46 @@ describe('websocket', () => {
     const everyoneGotIt = await waitFor(() => fans.every((f) => f.balls.length === 1));
     expect(everyoneGotIt).toBe(true);
     fans.forEach((f) => f.socket.close());
+  });
+});
+
+describe('upgrades: stats, moderation, push', () => {
+  it('GET /api/stats shows live numbers', async () => {
+    const res = await request(server).get('/api/stats');
+    expect(res.status).toBe(200);
+    expect(res.body.ballsBroadcast).toBeGreaterThan(0);
+    expect(res.body.chat.blocked).toBeGreaterThanOrEqual(1);
+    expect(typeof res.body.maxFanOutMs).toBe('number');
+  });
+
+  it('moderation list is admin only and shows blocked messages', async () => {
+    const fan = await request(server).get('/api/matches/demo/moderation').set('Authorization', `Bearer ${fanToken}`);
+    expect(fan.status).toBe(403);
+
+    const admin = await request(server)
+      .get('/api/matches/demo/moderation')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(admin.status).toBe(200);
+    expect(admin.body.blocked[0].text).toContain('chutiya');
+  });
+
+  it('gives the push public key and stores a subscription', async () => {
+    const key = await request(server).get('/api/push/public-key');
+    expect(key.status).toBe(200);
+    expect(key.body.publicKey.length).toBeGreaterThan(40);
+
+    const bad = await request(server).post('/api/push/subscribe').send({ subscription: { endpoint: 'nope' } });
+    expect(bad.status).toBe(400);
+
+    const ok = await request(server)
+      .post('/api/push/subscribe')
+      .send({
+        matchId: 'demo',
+        subscription: { endpoint: 'https://push.example.com/abc', keys: { p256dh: 'x', auth: 'y' } },
+      });
+    expect(ok.status).toBe(201);
+
+    const off = await request(server).post('/api/push/unsubscribe').send({ endpoint: 'https://push.example.com/abc' });
+    expect(off.status).toBe(200);
   });
 });
