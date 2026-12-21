@@ -1,0 +1,668 @@
+/* Krikbuzz Live - plain CSS, mobile first.
+   Colours and sizes are kept in variables so they are easy to change. */
+
+:root {
+  --green: #0b6e4f;
+  --green-dark: #084c37;
+  --green-light: #e3f2ec;
+  --red: #c8102e;
+  --amber: #b45309;
+  --text: #1c2321;
+  --muted: #5b6662;
+  --bg: #f4f6f5;
+  --card: #ffffff;
+  --border: #dde3e0;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0 0 8px;
+}
+
+.container {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 12px;
+}
+
+/* ---------- Accessibility helpers ---------- */
+
+/* Hidden on screen but read by screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* "Skip to content" link appears when you press Tab. */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -60px;
+  background: var(--text);
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 6px;
+  z-index: 100;
+}
+.skip-link:focus {
+  top: 8px;
+}
+
+/* Clear focus outline for keyboard users. */
+:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+/* ---------- Header ---------- */
+
+.header {
+  background: var(--green);
+  color: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.2rem;
+  margin: 0;
+}
+.logo span {
+  color: #ffd166;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.header .btn-ghost {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.user-name {
+  font-size: 0.9rem;
+}
+.badge {
+  margin-left: 4px;
+  background: #ffd166;
+  color: var(--text);
+  font-size: 0.7rem;
+  padding: 1px 6px;
+  border-radius: 8px;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  font: inherit;
+  font-size: 0.95rem;
+  background: var(--green);
+  color: #fff;
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  padding: 9px 14px;
+  min-height: 42px; /* big enough to tap on a phone */
+  cursor: pointer;
+}
+.btn:hover {
+  background: var(--green-dark);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--green);
+}
+.btn-ghost:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.btn-danger {
+  background: var(--red);
+  border-color: var(--red);
+}
+.btn-full {
+  width: 100%;
+}
+.btn-bucket {
+  flex: 1;
+  font-size: 1.15rem;
+  font-weight: 700;
+  min-height: 56px;
+}
+.link-button {
+  background: none;
+  border: none;
+  color: var(--green);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+.chip-button {
+  font: inherit;
+  font-size: 0.85rem;
+  background: var(--green-light);
+  color: var(--green-dark);
+  border: 1px solid transparent;
+  border-radius: 16px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+/* ---------- Cards and panels ---------- */
+
+main.container {
+  padding-top: 12px;
+  padding-bottom: 24px;
+}
+.card,
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px;
+}
+.panel {
+  margin-top: 8px;
+  min-height: 300px;
+}
+.panel-title {
+  font-size: 1.1rem;
+}
+.sub-title {
+  font-size: 1rem;
+  margin-top: 16px;
+}
+
+/* ---------- Scoreboard ---------- */
+
+.scoreboard-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.match-title {
+  font-size: 1rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.score-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0;
+}
+.score-line .team {
+  font-weight: 700;
+  width: 100%;
+}
+.score-line .score {
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.score-line .overs {
+  color: var(--muted);
+}
+.score-meta {
+  font-size: 0.95rem;
+}
+.chase {
+  color: var(--amber);
+  font-weight: 600;
+}
+.result {
+  background: #fff7e0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-weight: 700;
+}
+.this-over {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.pill {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: #e5e7eb;
+  white-space: nowrap;
+}
+.pill-live {
+  background: #fde2e4;
+  color: var(--red);
+  animation: pulse 1.6s infinite;
+}
+.pill-warn {
+  background: #fef3c7;
+  color: var(--amber);
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Small round ball chips: 4, 6, W, wd ... */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 4px;
+  border-radius: 15px;
+  background: #eef1f0;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.chip-boundary {
+  background: var(--green);
+  color: #fff;
+}
+.chip-wicket {
+  background: var(--red);
+  color: #fff;
+}
+.chip-extra {
+  background: #fef3c7;
+  color: var(--amber);
+}
+
+/* ---------- Tabs ---------- */
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+  overflow-x: auto; /* scroll sideways on small phones */
+  scrollbar-width: none;
+}
+.tab {
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  flex: 1 0 auto;
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-bottom: 3px solid transparent;
+  padding: 10px 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.tab.active {
+  color: var(--green);
+  border-bottom-color: var(--green);
+}
+
+/* ---------- Ball feed ---------- */
+
+.feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.feed-item {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.feed-item.wicket {
+  background: #fff1f2;
+}
+.feed-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 44px;
+}
+.feed-over {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.feed-text p {
+  margin: 0 0 2px;
+}
+
+.ai-tag,
+.tag {
+  margin-left: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #ede9fe;
+  color: #5b21b6;
+}
+.tag {
+  background: #e5e7eb;
+  color: var(--muted);
+}
+
+/* ---------- Predictions ---------- */
+
+.predict-box {
+  background: var(--green-light);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin: 10px 0;
+}
+.bucket-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---------- Lists and tables ---------- */
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.list-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.table th,
+.table td {
+  text-align: left;
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.table tr.me {
+  background: #fff7e0;
+}
+
+/* ---------- Chat ---------- */
+
+.chat-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+  height: 340px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+}
+.chat-msg {
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: #f1f4f3;
+  word-wrap: break-word;
+}
+.chat-msg.mine {
+  background: var(--green-light);
+}
+.chat-name {
+  font-weight: 700;
+  margin-right: 6px;
+  font-size: 0.85rem;
+}
+.chat-form,
+.ask-form {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---------- Forms ---------- */
+
+input {
+  font: inherit;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #b8c2be;
+  border-radius: 8px;
+  background: #fff;
+}
+input[type='range'] {
+  padding: 0;
+  border: none;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0;
+}
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+/* ---------- Ask ---------- */
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.qa {
+  border-left: 4px solid var(--green);
+  background: #f8faf9;
+  padding: 8px 12px;
+  margin: 10px 0;
+  border-radius: 0 8px 8px 0;
+}
+.qa-q {
+  font-weight: 700;
+}
+.qa-a {
+  margin: 0;
+}
+.listening {
+  background: #fde2e4;
+}
+
+/* ---------- Summaries / scorecard ---------- */
+
+.innings-card {
+  margin-bottom: 18px;
+}
+.summary {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+.summary ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+/* ---------- Modal (login) ---------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 50;
+}
+.modal {
+  position: relative;
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 20px;
+  width: 100%;
+  max-width: 380px;
+}
+.modal-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  background: none;
+  border: none;
+  font-size: 1.6rem;
+  cursor: pointer;
+  color: var(--muted);
+  min-width: 40px;
+  min-height: 40px;
+}
+
+/* ---------- Messages and states ---------- */
+
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 0.85rem;
+}
+.center {
+  text-align: center;
+}
+.error {
+  color: var(--red);
+  font-weight: 600;
+}
+.success {
+  color: var(--green);
+  font-weight: 600;
+}
+.info {
+  background: #eff6ff;
+  color: #1e3a8a;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 24px 8px;
+}
+
+/* Grey placeholder blocks while loading. */
+.skeleton {
+  background: linear-gradient(90deg, #eceff1 25%, #f6f7f8 50%, #eceff1 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite;
+  border-radius: 6px;
+  margin: 8px 0;
+}
+.skeleton-title {
+  height: 40px;
+  width: 60%;
+}
+.skeleton-line {
+  height: 18px;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.footer {
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+  padding-bottom: 24px;
+}
+
+/* Short labels on small phones. */
+@media (max-width: 479px) {
+  .hide-on-phone {
+    display: none;
+  }
+}
+
+/* ---------- Bigger screens ---------- */
+
+@media (min-width: 640px) {
+  .container {
+    padding: 0 20px;
+  }
+  .score-line .team {
+    width: auto;
+  }
+  .score-line .score {
+    font-size: 3rem;
+  }
+}
+
+/* Respect people who turn off animations. */
+@media (prefers-reduced-motion: reduce) {
+  .pill-live,
+  .skeleton {
+    animation: none;
+  }
+}
