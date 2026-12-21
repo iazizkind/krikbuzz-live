@@ -1,6 +1,6 @@
 # Krikbuzz Live 🏏
 
-![CI](https://github.com/YOUR-USERNAME/krikbuzz-live/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/iazizkind/krikbuzz-live/actions/workflows/ci.yml/badge.svg)
 
 **Live demo:** _add your Render link here_
 
