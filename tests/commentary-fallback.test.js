@@ -1,4 +1,4 @@
-// Checks the order commentary uses: second provider -> Groq -> template.
+// Checks the order commentary uses: model 1 -> model 2 -> template.
 // fetch is replaced with a fake, so no real AI is called.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import config from '../server/config.js';
@@ -29,47 +29,70 @@ function reply(status, text) {
   };
 }
 
-const saved = { ...config };
+// Reads the model name out of a fake fetch call.
+function modelOf(call) {
+  return JSON.parse(call[1].body).model;
+}
+
+const savedKey = config.aiApiKey;
+const savedModels = config.commentaryModels;
 
 beforeEach(() => {
   config.aiApiKey = 'groq-test-key';
-  config.commentaryAiApiKey = 'extra-test-key';
-  config.commentaryAiBaseUrl = 'https://extra.example.com/v1';
-  config.commentaryAiModel = 'extra-model';
 });
 
 afterEach(() => {
-  Object.assign(config, saved);
+  config.aiApiKey = savedKey;
+  config.commentaryModels = savedModels;
   vi.unstubAllGlobals();
 });
 
-describe('commentary providers', () => {
-  it('tries the second provider first, then Groq', () => {
-    const names = commentaryProviders().map((p) => p.name);
-    expect(names).toEqual(['extra:extra-model', `groq:${config.commentaryModel}`]);
+describe('commentary models', () => {
+  it('uses no AI when there is no key', () => {
+    config.aiApiKey = '';
+    expect(commentaryProviders()).toEqual([]);
   });
 
-  it('uses the second provider when it works', async () => {
+  it('tries the models in the order given', () => {
+    config.commentaryModels = ['model-a', 'model-b'];
+    expect(commentaryProviders().map((p) => p.model)).toEqual(['model-a', 'model-b']);
+  });
+
+  it('uses the first model when it works', async () => {
+    config.commentaryModels = ['first-ok', 'second-ok'];
     const fetch = vi.fn(async () => reply(200, 'Aarav Mehta launches it for six!'));
     vi.stubGlobal('fetch', fetch);
     expect(await aiCommentaryLine(ball)).toBe('Aarav Mehta launches it for six!');
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch.mock.calls[0][0]).toContain('extra.example.com');
+    expect(modelOf(fetch.mock.calls[0])).toBe('first-ok');
   });
 
-  it('falls back to Groq when the second provider is over its limit', async () => {
-    const fetch = vi.fn(async (url) =>
-      url.includes('extra.example.com') ? reply(429, '') : reply(200, 'Six from Aarav Mehta, 45 for 2!')
+  it('moves to the next model when the first is over its daily limit', async () => {
+    config.commentaryModels = ['limited', 'backup'];
+    const fetch = vi.fn(async (url, options) =>
+      JSON.parse(options.body).model === 'limited' ? reply(429, '') : reply(200, 'Six from Aarav Mehta, 45 for 2!')
     );
     vi.stubGlobal('fetch', fetch);
     expect(await aiCommentaryLine(ball)).toBe('Six from Aarav Mehta, 45 for 2!');
-    expect(fetch.mock.calls[1][0]).toContain('groq.com');
+
+    // The limited model is now paused, so the next ball goes straight to the backup.
+    fetch.mockClear();
+    await aiCommentaryLine(ball);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(modelOf(fetch.mock.calls[0])).toBe('backup');
   });
 
-  it('gives null (template stays) when every provider fails or invents numbers', async () => {
-    // Different model names, so the pause from the test above doesn't apply.
-    config.commentaryAiModel = 'extra-model-2';
-    config.commentaryModel = 'groq-model-2';
+  it('pauses a model whose account needs payment (402)', async () => {
+    config.commentaryModels = ['needs-payment'];
+    const fetch = vi.fn(async () => reply(402, ''));
+    vi.stubGlobal('fetch', fetch);
+    expect(await aiCommentaryLine(ball)).toBeNull();
+    await aiCommentaryLine(ball);
+    expect(fetch).toHaveBeenCalledTimes(1); // not asked again
+  });
+
+  it('gives null (template stays) when the AI invents numbers', async () => {
+    config.commentaryModels = ['inventor'];
     vi.stubGlobal('fetch', vi.fn(async () => reply(200, 'His 87th six of the season!')));
     expect(await aiCommentaryLine(ball)).toBeNull();
   });

@@ -42,20 +42,11 @@ function groq(model) {
 }
 
 // Commentary runs on every ball, so it can use up a free daily limit fast.
-// We try the optional second provider first, then Groq. If both fail, the
-// template line stays.
+// We try each commentary model in order. If all of them are busy or over
+// their limit, the template line stays.
 export function commentaryProviders() {
-  const list = [];
-  if (config.commentaryAiApiKey) {
-    list.push({
-      name: `extra:${config.commentaryAiModel}`,
-      baseUrl: config.commentaryAiBaseUrl,
-      apiKey: config.commentaryAiApiKey,
-      model: config.commentaryAiModel,
-    });
-  }
-  if (config.aiApiKey) list.push(groq(config.commentaryModel));
-  return list;
+  if (!config.aiApiKey) return [];
+  return config.commentaryModels.map((model) => groq(model));
 }
 
 // Sends messages to a provider and returns its text reply. Throws on any error.
@@ -109,6 +100,11 @@ async function sendToAI(provider, messages, maxTokens, json) {
     const waitSeconds = Math.max(60, Number(response.headers.get('retry-after')) || 0);
     pausedUntil[provider.name] = Date.now() + waitSeconds * 1000;
     throw new Error(`AI rate limit reached, pausing ${provider.name} for ${waitSeconds}s`);
+  }
+  if (response.status === 401 || response.status === 402 || response.status === 403) {
+    // Wrong key, or the account needs a paid plan: don't keep asking.
+    pausedUntil[provider.name] = Date.now() + 10 * 60 * 1000;
+    throw new Error(`AI key or plan problem (${response.status}), pausing ${provider.name} for 10 minutes`);
   }
   if (!response.ok) {
     throw new Error(`AI error ${response.status} from ${provider.name}`);
@@ -213,6 +209,7 @@ export async function aiCommentaryLine(ball) {
       content:
         'You are an energetic cricket commentator. Write exactly ONE short line (max 20 words) about this delivery. ' +
         'Use ONLY the facts given. Never invent players, records, statistics or numbers that are not in the facts. ' +
+        '"score" is the TEAM total, not the batter\'s runs. Do not say who took a catch (the fielder is not given). ' +
         'No emojis, no hashtags, no quotes.',
     },
     { role: 'user', content: factsText },

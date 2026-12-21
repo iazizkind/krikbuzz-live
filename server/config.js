@@ -25,16 +25,14 @@ const config = {
   aiApiKey: process.env.AI_API_KEY || '',
   aiBaseUrl: process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1',
   // A different model for each job, so each job has its own usage limit.
-  commentaryModel: process.env.COMMENTARY_MODEL || 'qwen/qwen3.8-27b',
+  // Commentary needs one call per ball, so it can use SEVERAL models
+  // (comma separated). When one reaches its daily limit, the next is used.
+  commentaryModels: (process.env.COMMENTARY_MODELS || 'qwen/qwen3.8-27b,openai/gpt-oss-20b')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean),
   askModel: process.env.ASK_MODEL || 'openai/gpt-oss-120b',
   moderationModel: process.env.MODERATION_MODEL || 'openai/gpt-oss-safeguard-20b',
-
-  // Optional second AI provider, used FIRST for commentary (one call per
-  // ball). If it is busy or over its limit, Groq above is used instead.
-  // Any OpenAI-compatible service works, e.g. Cerebras or Google Gemini.
-  commentaryAiApiKey: process.env.COMMENTARY_AI_API_KEY || '',
-  commentaryAiBaseUrl: process.env.COMMENTARY_AI_BASE_URL || '',
-  commentaryAiModel: process.env.COMMENTARY_AI_MODEL || '',
 
   // Simulator settings
   ballIntervalMs: Number(process.env.BALL_INTERVAL_MS) || 2500,
