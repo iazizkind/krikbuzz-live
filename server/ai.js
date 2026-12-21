@@ -24,48 +24,81 @@ export const REFUSAL =
   "Sorry, I can only answer from this match's live data (scores, batters, bowlers, run rate, target, result). I don't have data to answer that.";
 
 // ---------- Calling the AI ----------
+//
+// A "provider" says where to send a request and which model to use:
+//   { name, baseUrl, apiKey, model }
+// All providers speak the same (OpenAI-style) language, so one function
+// can talk to Groq, Cerebras, Gemini, OpenRouter ...
 
-const pausedUntil = {}; // model -> time; we pause a model after a rate-limit error
+const pausedUntil = {}; // provider name -> time; paused after a rate-limit error
 
 export function aiEnabled() {
   return Boolean(config.aiApiKey);
 }
 
-// Sends messages to the AI and returns its text reply. Throws on any error.
-async function callAI(model, messages, maxTokens = 200, json = false) {
-  if (!aiEnabled()) throw new Error('No AI key configured');
-  if (pausedUntil[model] && Date.now() < pausedUntil[model]) {
-    throw new Error('AI paused after a rate limit');
+// Groq (the main AI key) with a given model.
+function groq(model) {
+  return { name: `groq:${model}`, baseUrl: config.aiBaseUrl, apiKey: config.aiApiKey, model };
+}
+
+// Commentary runs on every ball, so it can use up a free daily limit fast.
+// We try the optional second provider first, then Groq. If both fail, the
+// template line stays.
+export function commentaryProviders() {
+  const list = [];
+  if (config.commentaryAiApiKey) {
+    list.push({
+      name: `extra:${config.commentaryAiModel}`,
+      baseUrl: config.commentaryAiBaseUrl,
+      apiKey: config.commentaryAiApiKey,
+      model: config.commentaryAiModel,
+    });
+  }
+  if (config.aiApiKey) list.push(groq(config.commentaryModel));
+  return list;
+}
+
+// Sends messages to a provider and returns its text reply. Throws on any error.
+async function callAI(provider, messages, maxTokens = 200, json = false) {
+  if (!provider.apiKey) throw new Error('No AI key configured');
+  if (pausedUntil[provider.name] && Date.now() < pausedUntil[provider.name]) {
+    throw new Error(`${provider.name} is paused after a rate limit`);
   }
 
+  // Count calls in total and per model (shown on /api/stats).
+  if (!stats.ai.byModel[provider.name]) stats.ai.byModel[provider.name] = { ok: 0, failed: 0 };
+  const modelStats = stats.ai.byModel[provider.name];
   stats.ai.calls += 1;
   const started = Date.now();
   try {
-    const text = await sendToAI(model, messages, maxTokens, json);
+    const text = await sendToAI(provider, messages, maxTokens, json);
     stats.ai.successes += 1;
     stats.ai.totalMs += Date.now() - started;
+    modelStats.ok += 1;
     return text;
   } catch (err) {
     stats.ai.failures += 1;
+    modelStats.failed += 1;
     throw err;
   }
 }
 
 // The actual HTTP request to the AI service.
-async function sendToAI(model, messages, maxTokens, json) {
+async function sendToAI(provider, messages, maxTokens, json) {
+  const model = provider.model;
   const body = { model, messages, max_tokens: maxTokens, temperature: 0.4 };
   if (json) body.response_format = { type: 'json_object' };
 
   // Some models "think" before answering. Keep the thinking short, so the
   // answer is fast and doesn't use up the token limit.
-  if (model.startsWith('openai/gpt-oss')) body.reasoning_effort = 'low';
+  if (model.includes('gpt-oss')) body.reasoning_effort = 'low';
   if (model.startsWith('qwen/')) body.reasoning_effort = 'none';
 
-  const response = await fetch(`${config.aiBaseUrl}/chat/completions`, {
+  const response = await fetch(`${provider.baseUrl}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${config.aiApiKey}`,
+      Authorization: `Bearer ${provider.apiKey}`,
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(8000), // never wait more than 8 seconds
@@ -74,11 +107,11 @@ async function sendToAI(model, messages, maxTokens, json) {
   if (response.status === 429) {
     // Limit reached. Wait as long as the AI service tells us (at least 1 minute).
     const waitSeconds = Math.max(60, Number(response.headers.get('retry-after')) || 0);
-    pausedUntil[model] = Date.now() + waitSeconds * 1000;
-    throw new Error(`AI rate limit reached, pausing ${model} for ${waitSeconds}s`);
+    pausedUntil[provider.name] = Date.now() + waitSeconds * 1000;
+    throw new Error(`AI rate limit reached, pausing ${provider.name} for ${waitSeconds}s`);
   }
   if (!response.ok) {
-    throw new Error(`AI error ${response.status}`);
+    throw new Error(`AI error ${response.status} from ${provider.name}`);
   }
 
   const data = await response.json();
@@ -142,7 +175,7 @@ export function templateCommentary(ball) {
 // Asks the AI for a nicer line, then replaces the template line.
 // Called WITHOUT await by the simulator, so it never blocks the live feed.
 export async function addAiCommentary(ball) {
-  if (!aiEnabled()) return;
+  if (commentaryProviders().length === 0) return;
   // Save AI usage: skip when nobody is watching (single-server mode).
   if (!usingRedis() && countViewers(ball.matchId) === 0) return;
 
@@ -174,28 +207,31 @@ export async function aiCommentaryLine(ball) {
     result: ball.result,
   };
   const factsText = JSON.stringify(facts);
+  const messages = [
+    {
+      role: 'system',
+      content:
+        'You are an energetic cricket commentator. Write exactly ONE short line (max 20 words) about this delivery. ' +
+        'Use ONLY the facts given. Never invent players, records, statistics or numbers that are not in the facts. ' +
+        'No emojis, no hashtags, no quotes.',
+    },
+    { role: 'user', content: factsText },
+  ];
 
-  const text = await callAI(
-    config.commentaryModel,
-    [
-      {
-        role: 'system',
-        content:
-          'You are an energetic cricket commentator. Write exactly ONE short line (max 20 words) about this delivery. ' +
-          'Use ONLY the facts given. Never invent players, records, statistics or numbers that are not in the facts. ' +
-          'No emojis, no hashtags, no quotes.',
-      },
-      { role: 'user', content: factsText },
-    ],
-    300
-  );
-
-  const line = text.split('\n')[0].replace(/^["']|["']$/g, '').trim();
-  if (!line || line.length > 200 || !numbersAreGrounded(line, factsText)) {
-    stats.ai.rejectedByNumberCheck += 1;
-    return null;
+  // Try each provider in order until one gives a good line.
+  for (const provider of commentaryProviders()) {
+    try {
+      const text = await callAI(provider, messages, 300);
+      const line = text.split('\n')[0].replace(/^["']|["']$/g, '').trim();
+      if (line && line.length <= 200 && numbersAreGrounded(line, factsText)) {
+        return line;
+      }
+      stats.ai.rejectedByNumberCheck += 1;
+    } catch (err) {
+      // Busy, over its limit or down: try the next provider.
+    }
   }
-  return line;
+  return null; // no good AI line: the template stays
 }
 
 // ---------- 2. Ask the match ----------
@@ -300,7 +336,7 @@ export async function askMatch(matchId, question) {
   if (aiEnabled()) {
     try {
       const answer = await callAI(
-        config.askModel,
+        groq(config.askModel),
         [
           {
             role: 'system',
@@ -397,7 +433,7 @@ export async function moderateMessage(text) {
 
   try {
     const reply = await callAI(
-      config.moderationModel,
+      groq(config.moderationModel),
       [
         {
           role: 'system',
@@ -460,7 +496,7 @@ export async function createInningsSummary(matchId, game, innings) {
   if (aiEnabled()) {
     try {
       const reply = await callAI(
-        config.askModel,
+        groq(config.askModel),
         [
           {
             role: 'system',

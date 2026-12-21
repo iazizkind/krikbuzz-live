@@ -29,6 +29,13 @@ const config = {
   askModel: process.env.ASK_MODEL || 'openai/gpt-oss-120b',
   moderationModel: process.env.MODERATION_MODEL || 'openai/gpt-oss-safeguard-20b',
 
+  // Optional second AI provider, used FIRST for commentary (one call per
+  // ball). If it is busy or over its limit, Groq above is used instead.
+  // Any OpenAI-compatible service works, e.g. Cerebras or Google Gemini.
+  commentaryAiApiKey: process.env.COMMENTARY_AI_API_KEY || '',
+  commentaryAiBaseUrl: process.env.COMMENTARY_AI_BASE_URL || '',
+  commentaryAiModel: process.env.COMMENTARY_AI_MODEL || '',
+
   // Simulator settings
   ballIntervalMs: Number(process.env.BALL_INTERVAL_MS) || 2500,
   oversPerInnings: Number(process.env.OVERS_PER_INNINGS) || 10,

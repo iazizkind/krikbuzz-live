@@ -184,6 +184,19 @@ never shown to fans.
 - If the AI is down or rate-limited, keyword-based answers and template text keep
   the app working.
 
+### AI models and free-tier limits
+Free AI plans allow only a limited number of calls per day for each model, and
+commentary needs one call per ball (24 a minute). So:
+- **Each AI job uses its own model**, so each has its own limit. Commentary uses
+  `qwen/qwen3.8-27b`, Ask and summaries use `openai/gpt-oss-120b`, and moderation
+  uses Groq's safety model `openai/gpt-oss-safeguard-20b`.
+- **Commentary has a fallback chain:** an optional second provider
+  (`COMMENTARY_AI_*`, any OpenAI-compatible service such as Cerebras or Gemini),
+  then Groq, then the template line. The live feed never waits for any of them.
+- **AI commentary is only generated while fans are watching**, to save the limit.
+- On a `429`, a provider is paused for as long as its `Retry-After` header says.
+- `/api/stats` → `ai.byModel` shows how many calls each model handled.
+
 ### 6. Scaling to 2 servers (G1)
 Set `REDIS_URL` on both servers. Every event (ball, chat, leaderboard) is
 published to a Redis channel, and every server forwards it to its own connected

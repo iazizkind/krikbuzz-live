@@ -15,6 +15,7 @@ export const stats = {
     failures: 0,
     totalMs: 0, // added up, to work out the average
     rejectedByNumberCheck: 0, // AI answers thrown away by the guardrail
+    byModel: {}, // "groq:model-name" -> { ok, failed }
   },
   chat: {
     sent: 0,
@@ -41,6 +42,7 @@ export function getStats(extra = {}) {
       failures: ai.failures,
       averageMs: ai.successes ? Math.round(ai.totalMs / ai.successes) : 0,
       rejectedByNumberCheck: ai.rejectedByNumberCheck,
+      byModel: ai.byModel,
     },
     chat: { ...stats.chat },
     pushSent: stats.pushSent,

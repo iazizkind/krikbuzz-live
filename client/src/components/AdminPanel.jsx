@@ -110,6 +110,19 @@ function ServerStats() {
           </div>
         ))}
       </div>
+
+      <h3 className="sub-title">AI calls by model</h3>
+      {Object.keys(data.ai.byModel).length === 0 && <p className="muted small">No AI calls yet.</p>}
+      <ul className="list">
+        {Object.entries(data.ai.byModel).map(([name, counts]) => (
+          <li key={name} className="list-row">
+            <span>{name}</span>
+            <span>
+              <span className="success">{counts.ok} ok</span> · <span className="muted">{counts.failed} failed</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
