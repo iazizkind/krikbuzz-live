@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/iazizkind/krikbuzz-live/actions/workflows/ci.yml/badge.svg)
 
-**Live demo:** _add your Render link here_
+**Live demo:** https://krikbuzz-live-apqn.onrender.com  ·  health: [/api/health](https://krikbuzz-live-apqn.onrender.com/api/health)  ·  live stats: [/api/stats](https://krikbuzz-live-apqn.onrender.com/api/stats)
 
 A real-time cricket match centre with AI. A built-in simulator plays a never-ending
 demo match (`demo`), bowling one ball every 2.5 seconds. Fans watch the live
@@ -228,7 +228,7 @@ simulator. If the leader dies, another server takes over.
 
 ## Proof that it works
 
-**Tests:** 33 automated tests (`npm test`) cover the scoring maths, the AI
+**Tests:** 39 automated tests (`npm test`) cover the scoring maths, the AI
 guardrails, every contract endpoint, roles, duplicate and locked predictions,
 the chat rate limit and moderation, and WebSocket replay. They run on every push
 (GitHub Actions, see the badge).
@@ -241,6 +241,15 @@ Balls received by ALL 49 steady clients: 8/8
 Worst spread between first and last client: 6 ms
 Worst delay from server to last client: 10 ms
 Reconnect test: client #1 got 10 balls, NO gaps, in order ✓
+PASS ✓
+```
+
+The same test against the **live Render site** (free plan, Singapore), run from India:
+
+```
+Balls received by ALL 49 steady clients: 10/10
+Worst spread between first and last client: 49 ms
+Reconnect test: client #1 got 12 balls, NO gaps, in order ✓
 PASS ✓
 ```
 
