@@ -1,5 +1,9 @@
 # Krikbuzz Live 🏏
 
+![CI](https://github.com/YOUR-USERNAME/krikbuzz-live/actions/workflows/ci.yml/badge.svg)
+
+**Live demo:** _add your Render link here_
+
 A real-time cricket match centre with AI. A built-in simulator plays a never-ending
 demo match (`demo`), bowling one ball every 2.5 seconds. Fans watch the live
 scoreboard, read AI commentary, predict the next over, chat, and "Ask the match".
@@ -69,6 +73,11 @@ drops off for 7 seconds and must come back with no gaps.
 | POST | `/api/matches/:id/chat` | Bearer | `{text}`. `429` over 5 per 10 s; `422` if blocked by moderation. |
 | POST | `/api/matches/:id/ask` | optional | `{question}` → `{ answer }` |
 | GET | `/api/matches/:id/summaries` | – | AI innings summaries |
+| GET | `/api/matches/:id/moderation` | **admin** | blocked chat messages and counts |
+| GET | `/api/stats` | – | live server numbers: fans connected, fan-out time, AI health, chat counts |
+| GET | `/api/push/public-key` | – | key the browser needs to turn on wicket alerts |
+| POST | `/api/push/subscribe` | – | `{matchId, subscription}` saves a browser for wicket alerts |
+| POST | `/api/push/unsubscribe` | – | `{endpoint}` turns alerts off |
 | POST | `/api/matches/:id/simulate` | **admin** | `{action: "ball" \| "restart" \| "speed", speedMs}` |
 | WS | `/ws?matchId=<id>&since=<seq>` | – | every ball is `{"type":"ball","seq":N,...}` |
 
@@ -86,13 +95,17 @@ result, commentary, commentarySource, createdAt`
 
 ## How it works
 
-```
- Phone (React) ──HTTP /api──►┐
-        ▲                    │  Express API ── MongoDB (users, balls, predictions, chat)
-        └──WebSocket /ws─────┤  WebSocket hub
-                             │  Ball simulator ── every 2.5 s: make ball → save → publish
-                             │  AI (Groq) ── commentary, ask, moderation, summaries
-                             └─ (optional) Redis pub/sub when running 2+ servers
+```mermaid
+flowchart LR
+  Fan["📱 Fan's phone<br/>React app"] -- "HTTP /api" --> API["Express API"]
+  Fan <-- "WebSocket /ws?since=seq" --> Hub["WebSocket hub"]
+  Sim["Ball simulator<br/>1 ball / 2.5 s"] -- "1. save ball (seq)" --> DB[("MongoDB")]
+  Sim -- "2. publish" --> PS["Pub/sub<br/>(Redis when 2+ servers)"]
+  PS --> Hub
+  Sim -. "3. later, never blocking" .-> AI["LLM (Groq)<br/>commentary · ask · moderation"]
+  API --> DB
+  API --> AI
+  Sim -. "wicket" .-> Push["Web Push"] -.-> Fan
 ```
 
 ### Project layout
@@ -114,6 +127,8 @@ server/
   predictions.js  open over, scoring, leaderboard
   rateLimit.js    5 messages / 10 s
   ai.js           commentary, ask, moderation, summaries + guardrails
+  push.js         Web Push wicket alerts
+  stats.js        live counters for /api/stats
 client/src/
   App.jsx, useLiveMatch.js (WebSocket + reconnect), components/*
 tests/            unit.test.js, api.test.js
@@ -193,10 +208,40 @@ simulator. If the leader dies, another server takes over.
 
 ---
 
+## Proof that it works
+
+**Tests:** 33 automated tests (`npm test`) cover the scoring maths, the AI
+guardrails, every contract endpoint, roles, duplicate and locked predictions,
+the chat rate limit and moderation, and WebSocket replay. They run on every push
+(GitHub Actions, see the badge).
+
+**Load test** (`npm run load-test -- http://localhost:3000 50 25`), 50 WebSocket
+clients on one laptop:
+
+```
+Balls received by ALL 49 steady clients: 8/8
+Worst spread between first and last client: 6 ms
+Worst delay from server to last client: 10 ms
+Reconnect test: client #1 got 10 balls, NO gaps, in order ✓
+PASS ✓
+```
+
+**Live numbers:** open `/api/stats` on the live site, or the **Admin** tab, to
+see fans connected, how long each fan-out took, AI success rate, and how many AI
+answers the number check rejected.
+
 ## Bonus features
 - **PWA:** installable. The service worker caches the app and the latest
   match/scorecard API answers, so the scorecard opens offline.
-- **Wicket alerts:** browser notifications when a wicket falls while the tab is in
-  the background. Click 🔔 in the header. This is not server Web Push.
+- **Real push notifications for wickets:** tap 🔕 in the header. The server sends a
+  Web Push message on every wicket, so the phone shows it **even when the app is
+  closed**. The push keys are created once and stored in MongoDB, so there is
+  nothing to set up. Works on the live (built) site in Chrome, Edge and Firefox on
+  Android and desktop, and in Safari when the app is installed to the home screen.
 - **Voice "Ask the match":** tap 🎤 (Chrome/Edge). The answer is read out loud.
+- **Transparent AI answers:** every Ask answer says which ball the data goes up
+  to, and whether it came from the AI (with every number checked) or straight
+  from our own calculation.
+- **Admin dashboard:** simulator controls, live server stats, and every blocked
+  chat message with the reason.
 - **AI innings summary** with 3 highlights when each innings ends (G2).
