@@ -56,6 +56,11 @@ async function sendToAI(model, messages, maxTokens, json) {
   const body = { model, messages, max_tokens: maxTokens, temperature: 0.4 };
   if (json) body.response_format = { type: 'json_object' };
 
+  // Some models "think" before answering. Keep the thinking short, so the
+  // answer is fast and doesn't use up the token limit.
+  if (model.startsWith('openai/gpt-oss')) body.reasoning_effort = 'low';
+  if (model.startsWith('qwen/')) body.reasoning_effort = 'none';
+
   const response = await fetch(`${config.aiBaseUrl}/chat/completions`, {
     method: 'POST',
     headers: {
@@ -67,8 +72,10 @@ async function sendToAI(model, messages, maxTokens, json) {
   });
 
   if (response.status === 429) {
-    pausedUntil[model] = Date.now() + 60000; // wait a minute before trying again
-    throw new Error('AI rate limit reached');
+    // Limit reached. Wait as long as the AI service tells us (at least 1 minute).
+    const waitSeconds = Math.max(60, Number(response.headers.get('retry-after')) || 0);
+    pausedUntil[model] = Date.now() + waitSeconds * 1000;
+    throw new Error(`AI rate limit reached, pausing ${model} for ${waitSeconds}s`);
   }
   if (!response.ok) {
     throw new Error(`AI error ${response.status}`);
@@ -139,6 +146,18 @@ export async function addAiCommentary(ball) {
   // Save AI usage: skip when nobody is watching (single-server mode).
   if (!usingRedis() && countViewers(ball.matchId) === 0) return;
 
+  const line = await aiCommentaryLine(ball);
+  if (!line) return; // keep the template line
+
+  await Ball.updateOne(
+    { matchId: ball.matchId, seq: ball.seq },
+    { commentary: line, commentarySource: 'ai' }
+  );
+  publish({ matchId: ball.matchId, message: { type: 'commentary', seq: ball.seq, text: line } });
+}
+
+// Gets one line of commentary from the AI, or null if it is not safe to use.
+export async function aiCommentaryLine(ball) {
   // Facts come ONLY from this ball.
   const facts = {
     over: overLabel(ball),
@@ -168,20 +187,15 @@ export async function addAiCommentary(ball) {
       },
       { role: 'user', content: factsText },
     ],
-    60
+    300
   );
 
   const line = text.split('\n')[0].replace(/^["']|["']$/g, '').trim();
   if (!line || line.length > 200 || !numbersAreGrounded(line, factsText)) {
     stats.ai.rejectedByNumberCheck += 1;
-    return; // keep the template line
+    return null;
   }
-
-  await Ball.updateOne(
-    { matchId: ball.matchId, seq: ball.seq },
-    { commentary: line, commentarySource: 'ai' }
-  );
-  publish({ matchId: ball.matchId, message: { type: 'commentary', seq: ball.seq, text: line } });
+  return line;
 }
 
 // ---------- 2. Ask the match ----------
@@ -300,7 +314,7 @@ export async function askMatch(matchId, question) {
           },
           { role: 'user', content: `MATCH DATA:\n${factsText}\n\nQUESTION: ${question}` },
         ],
-        150
+        700
       );
 
       // Guardrail: every number must exist in the facts (or the question).
@@ -395,7 +409,7 @@ export async function moderateMessage(text) {
         },
         { role: 'user', content: text },
       ],
-      5
+      100
     );
     if (reply.toUpperCase().includes('BLOCK')) {
       return { allowed: false, reason: 'flagged by AI moderation', source: 'ai' };
@@ -457,7 +471,7 @@ export async function createInningsSummary(matchId, game, innings) {
           },
           { role: 'user', content: factsText },
         ],
-        300,
+        900,
         true
       );
       const parsed = JSON.parse(reply);

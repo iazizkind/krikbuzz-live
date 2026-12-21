@@ -24,9 +24,10 @@ const config = {
   // AI (any OpenAI-compatible API: Groq, OpenRouter, ...). Groq by default.
   aiApiKey: process.env.AI_API_KEY || '',
   aiBaseUrl: process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1',
-  commentaryModel: process.env.COMMENTARY_MODEL || 'llama-3.1-8b-instant',
-  askModel: process.env.ASK_MODEL || 'llama-3.3-70b-versatile',
-  moderationModel: process.env.MODERATION_MODEL || 'llama-3.3-70b-versatile',
+  // A different model for each job, so each job has its own usage limit.
+  commentaryModel: process.env.COMMENTARY_MODEL || 'qwen/qwen3.8-27b',
+  askModel: process.env.ASK_MODEL || 'openai/gpt-oss-120b',
+  moderationModel: process.env.MODERATION_MODEL || 'openai/gpt-oss-safeguard-20b',
 
   // Simulator settings
   ballIntervalMs: Number(process.env.BALL_INTERVAL_MS) || 2500,
