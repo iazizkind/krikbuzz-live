@@ -28,6 +28,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Our own code for push notifications (client/public/push-handler.js).
+        importScripts: ['push-handler.js'],
         navigateFallbackDenylist: [/^\/api/, /^\/ws/],
         runtimeCaching: [
           {

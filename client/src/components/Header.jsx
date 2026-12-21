@@ -1,16 +1,31 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { pushSupported, isPushOn, turnPushOn, turnPushOff } from '../push.js';
 
-export default function Header({ user, onLoginClick, onLogout }) {
-  const [alertsOn, setAlertsOn] = useState('Notification' in window && Notification.permission === 'granted');
+export default function Header({ user, matchId, onLoginClick, onLogout }) {
+  const [alertsOn, setAlertsOn] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  // Bonus: ask permission to show a notification when a wicket falls.
-  async function enableAlerts() {
-    if (!('Notification' in window)) {
-      alert('This browser does not support notifications.');
-      return;
+  // Check once whether wicket alerts are already on in this browser.
+  useEffect(() => {
+    isPushOn().then(setAlertsOn).catch(() => {});
+  }, []);
+
+  // Bonus: real push notifications when a wicket falls, even if the app is closed.
+  async function toggleAlerts() {
+    setBusy(true);
+    try {
+      if (alertsOn) {
+        await turnPushOff();
+        setAlertsOn(false);
+      } else {
+        await turnPushOn(matchId);
+        setAlertsOn(true);
+      }
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setBusy(false);
     }
-    const permission = await Notification.requestPermission();
-    setAlertsOn(permission === 'granted');
   }
 
   return (
@@ -21,14 +36,17 @@ export default function Header({ user, onLoginClick, onLogout }) {
           Krikbuzz <span>Live</span>
         </h1>
         <div className="header-actions">
-          {!alertsOn && (
+          {pushSupported() && (
             <button
               className="btn btn-ghost"
-              onClick={enableAlerts}
-              title="Get a notification when a wicket falls"
-              aria-label="Turn on wicket alerts"
+              onClick={toggleAlerts}
+              disabled={busy}
+              aria-pressed={alertsOn}
+              aria-label={alertsOn ? 'Turn off wicket alerts' : 'Turn on wicket alerts'}
+              title="Get a notification on your phone when a wicket falls, even when the app is closed"
             >
-              🔔<span className="hide-on-phone"> Wicket alerts</span>
+              {alertsOn ? '🔔' : '🔕'}
+              <span className="hide-on-phone">{alertsOn ? ' Alerts on' : ' Wicket alerts'}</span>
             </button>
           )}
           {user ? (

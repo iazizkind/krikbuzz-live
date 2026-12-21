@@ -70,7 +70,7 @@ export default function App() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <Header user={user} onLoginClick={() => setShowAuth(true)} onLogout={handleLogout} />
+      <Header user={user} matchId={MATCH_ID} onLoginClick={() => setShowAuth(true)} onLogout={handleLogout} />
 
       {showAuth && <AuthForm onDone={handleLogin} onClose={() => setShowAuth(false)} />}
 

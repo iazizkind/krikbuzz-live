@@ -100,7 +100,24 @@ const summarySchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+// ---------- Push notification subscriptions (bonus) ----------
+// One row per phone/browser that turned on wicket alerts.
+const pushSubscriptionSchema = new mongoose.Schema({
+  matchId: String,
+  endpoint: { type: String, required: true, unique: true }, // the browser's push address
+  keys: { p256dh: String, auth: String }, // used to encrypt the message
+  createdAt: { type: Date, default: Date.now },
+});
+
+// ---------- App settings (e.g. the push notification keys) ----------
+const settingSchema = new mongoose.Schema({
+  _id: String,
+  value: mongoose.Schema.Types.Mixed,
+});
+
 export const User = mongoose.model('User', userSchema);
+export const PushSubscription = mongoose.model('PushSubscription', pushSubscriptionSchema);
+export const Setting = mongoose.model('Setting', settingSchema);
 export const Match = mongoose.model('Match', matchSchema);
 export const Ball = mongoose.model('Ball', ballSchema);
 export const Prediction = mongoose.model('Prediction', predictionSchema);

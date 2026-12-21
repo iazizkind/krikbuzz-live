@@ -14,6 +14,7 @@ import { emptyInnings, applyBall, oversText, runRate } from './scoreboard.js';
 import { publish } from './pubsub.js';
 import { templateCommentary, addAiCommentary, createInningsSummary } from './ai.js';
 import { scoreOver } from './predictions.js';
+import { sendWicketPush } from './push.js';
 
 export const TEAM_A = 'Mumbai Mavericks';
 export const TEAM_B = 'Chennai Chargers';
@@ -212,6 +213,9 @@ export async function bowlOneBall() {
       scoreOver(matchId, ball.game, ball.innings, ball.over, overRuns).catch((err) =>
         console.error('Scoring predictions failed:', err.message)
       );
+    }
+    if (ball.isWicket) {
+      sendWicketPush(ball).catch((err) => console.error('Wicket push failed:', err.message));
     }
     if (ball.inningsEnd) {
       createInningsSummary(matchId, ball.game, ball.innings).catch((err) =>

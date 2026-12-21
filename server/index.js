@@ -11,6 +11,7 @@ import { checkLeadership, isLeader } from './leader.js';
 import { startSimulator, stopSimulator, isSimulatorRunning, runControl } from './simulator.js';
 import { TEAM_A, TEAM_B } from './simulator.js';
 import { aiEnabled } from './ai.js';
+import { setupPush } from './push.js';
 
 // Every live event (from this server or, with Redis, from another one).
 function handleEvent(event) {
@@ -58,6 +59,7 @@ async function updateLeadership() {
 async function main() {
   await connectDatabase();
   await seed();
+  await setupPush();
   await startPubSub(handleEvent);
 
   const app = createApp();

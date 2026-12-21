@@ -6,6 +6,12 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import authRoutes from './routes/authRoutes.js';
 import matchRoutes from './routes/matchRoutes.js';
+import pushRoutes from './routes/pushRoutes.js';
+import { getStats } from './stats.js';
+import { countAllViewers } from './hub.js';
+import { getSimulatorInfo } from './simulator.js';
+import { usingRedis } from './pubsub.js';
+import { isLeader } from './leader.js';
 
 export function createApp() {
   const app = express();
@@ -27,8 +33,21 @@ export function createApp() {
     res.json({ status: 'ok' });
   });
 
+  // Live numbers about this server (fans connected, fan-out speed, AI health).
+  app.get('/api/stats', (req, res) => {
+    res.json(
+      getStats({
+        connectedFans: countAllViewers(),
+        redis: usingRedis(),
+        leader: isLeader(),
+        simulator: getSimulatorInfo(),
+      })
+    );
+  });
+
   app.use('/api/auth', authRoutes);
   app.use('/api/matches', matchRoutes);
+  app.use('/api/push', pushRoutes);
 
   // Unknown API route
   app.use('/api', (req, res) => {

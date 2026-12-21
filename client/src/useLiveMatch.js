@@ -60,11 +60,6 @@ export function useLiveMatch(matchId) {
       else if (ball.runs === 6) setAnnouncement(`Six by ${ball.batter}!`);
       else if (ball.runs === 4) setAnnouncement(`Four by ${ball.batter}!`);
       if (ball.matchEnd) setAnnouncement(ball.result);
-
-      // Bonus: wicket alert when the app is in the background.
-      if (ball.isWicket && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-        new Notification('WICKET! 🏏', { body: ball.commentary, icon: '/icon-192.png' });
-      }
     }
 
     function handleMessage(event) {
