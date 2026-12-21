@@ -18,7 +18,10 @@ export default function AskMatch({ matchId }) {
     setLoading(true);
     try {
       const data = await api(`/api/matches/${matchId}/ask`, { method: 'POST', body: { question: clean } });
-      setHistory((previous) => [{ question: clean, answer: data.answer }, ...previous]);
+      setHistory((previous) => [
+        { question: clean, answer: data.answer, source: data.source, basedOn: data.basedOn },
+        ...previous,
+      ]);
       setQuestion('');
       // Bonus: read the answer out loud if the question was spoken.
       if (speakAnswer && 'speechSynthesis' in window) {
@@ -102,9 +105,23 @@ export default function AskMatch({ matchId }) {
           <div key={index} className="qa">
             <p className="qa-q">Q: {item.question}</p>
             <p className="qa-a">{item.answer}</p>
+            <AnswerSource item={item} />
           </div>
         ))}
       </div>
     </div>
+  );
+}
+
+// Shows where the answer came from, so fans can trust it.
+function AnswerSource({ item }) {
+  if (!item.basedOn) return null;
+  const b = item.basedOn;
+  return (
+    <p className="qa-source">
+      📊 From match data up to ball #{b.seq} (game {b.game}, innings {b.innings}, {b.score} in {b.overs} ov)
+      {' · '}
+      {item.source === 'ai' ? 'AI answer, every number checked ✓' : 'Calculated directly from the data'}
+    </p>
   );
 }

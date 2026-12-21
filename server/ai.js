@@ -18,6 +18,7 @@ import { Ball, Summary } from './models.js';
 import { buildScorecard, runRate } from './scoreboard.js';
 import { publish, usingRedis } from './pubsub.js';
 import { countViewers } from './hub.js';
+import { stats } from './stats.js';
 
 export const REFUSAL =
   "Sorry, I can only answer from this match's live data (scores, batters, bowlers, run rate, target, result). I don't have data to answer that.";
@@ -37,6 +38,21 @@ async function callAI(model, messages, maxTokens = 200, json = false) {
     throw new Error('AI paused after a rate limit');
   }
 
+  stats.ai.calls += 1;
+  const started = Date.now();
+  try {
+    const text = await sendToAI(model, messages, maxTokens, json);
+    stats.ai.successes += 1;
+    stats.ai.totalMs += Date.now() - started;
+    return text;
+  } catch (err) {
+    stats.ai.failures += 1;
+    throw err;
+  }
+}
+
+// The actual HTTP request to the AI service.
+async function sendToAI(model, messages, maxTokens, json) {
   const body = { model, messages, max_tokens: maxTokens, temperature: 0.4 };
   if (json) body.response_format = { type: 'json_object' };
 
@@ -157,6 +173,7 @@ export async function addAiCommentary(ball) {
 
   const line = text.split('\n')[0].replace(/^["']|["']$/g, '').trim();
   if (!line || line.length > 200 || !numbersAreGrounded(line, factsText)) {
+    stats.ai.rejectedByNumberCheck += 1;
     return; // keep the template line
   }
 
@@ -243,13 +260,26 @@ export async function buildMatchFacts(matchId) {
     facts.requiredRunRate = ballsLeft > 0 ? runRate(runsNeeded, ballsLeft) : null;
   }
 
-  return facts;
+  // "asOf" says exactly which data the answer was based on (shown to fans).
+  const asOf = {
+    seq: lastBall.seq,
+    game: lastBall.game,
+    innings: lastBall.innings,
+    overs: lastBall.score.overs,
+    score: `${lastBall.score.runs}/${lastBall.score.wickets}`,
+  };
+  return { facts, asOf };
 }
 
 // Answers a fan's question using ONLY our stored data.
+// Returns { answer, source, basedOn }. "source" is "ai" or "rules";
+// "basedOn" tells the fan which ball the data goes up to.
 export async function askMatch(matchId, question) {
-  const facts = await buildMatchFacts(matchId);
-  if (!facts) return { answer: "The match hasn't started yet, so there is no data to answer from.", source: 'rules' };
+  const data = await buildMatchFacts(matchId);
+  if (!data) {
+    return { answer: "The match hasn't started yet, so there is no data to answer from.", source: 'rules', basedOn: null };
+  }
+  const { facts, asOf } = data;
 
   const factsText = JSON.stringify(facts);
 
@@ -275,15 +305,16 @@ export async function askMatch(matchId, question) {
 
       // Guardrail: every number must exist in the facts (or the question).
       if (answer && numbersAreGrounded(answer, factsText + ' ' + question)) {
-        return { answer, source: 'ai' };
+        return { answer, source: 'ai', basedOn: asOf };
       }
+      stats.ai.rejectedByNumberCheck += 1;
       console.warn('AI answer had a number that is not in our data; using the safe answer instead');
     } catch (err) {
       console.warn('Ask AI failed, using rule-based answer:', err.message);
     }
   }
 
-  return { answer: ruleBasedAnswer(question, facts), source: 'rules' };
+  return { answer: ruleBasedAnswer(question, facts), source: 'rules', basedOn: asOf };
 }
 
 // A backup that works without AI: matches common questions by keywords.
@@ -440,6 +471,8 @@ export async function createInningsSummary(matchId, game, innings) {
         summary = parsed.summary;
         highlights = parsed.highlights.map(String);
         source = 'ai';
+      } else {
+        stats.ai.rejectedByNumberCheck += 1;
       }
     } catch (err) {
       console.warn('AI summary failed, using template:', err.message);

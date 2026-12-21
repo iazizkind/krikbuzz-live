@@ -9,6 +9,7 @@ import { askMatch, moderateMessage } from '../ai.js';
 import { allowRequest, secondsUntilAllowed } from '../rateLimit.js';
 import { publish } from '../pubsub.js';
 import { countViewers } from '../hub.js';
+import { stats } from '../stats.js';
 
 const router = express.Router();
 
@@ -182,6 +183,7 @@ router.post('/:id/chat', requireAuth, async (req, res) => {
   if (!allowRequest(key, 5, 10000)) {
     const wait = secondsUntilAllowed(key, 10000);
     res.set('Retry-After', String(wait));
+    stats.chat.rateLimited += 1;
     return res.status(429).json({ error: `Slow down! You can send 5 messages every 10 seconds. Try again in ${wait}s.` });
   }
 
@@ -196,6 +198,7 @@ router.post('/:id/chat', requireAuth, async (req, res) => {
       blocked: true,
       blockReason: verdict.reason,
     });
+    stats.chat.blocked += 1;
     return res.status(422).json({ error: 'Message blocked by moderation', reason: verdict.reason });
   }
 
@@ -208,6 +211,7 @@ router.post('/:id/chat', requireAuth, async (req, res) => {
   });
   const message = { id: String(saved._id), userName: saved.userName, text: saved.text, createdAt: saved.createdAt };
   publish({ matchId: req.match._id, message: { type: 'chat', message } });
+  stats.chat.sent += 1;
   res.status(201).json({ message });
 });
 
@@ -227,11 +231,31 @@ router.post('/:id/ask', async (req, res) => {
     return res.status(429).json({ error: 'Too many questions. Please wait a minute.' });
   }
 
-  const { answer, source } = await askMatch(req.match._id, question);
-  res.json({ answer, source });
+  const { answer, source, basedOn } = await askMatch(req.match._id, question);
+  res.json({ answer, source, basedOn });
 });
 
 // ---------- Admin ----------
+
+// GET /api/matches/:id/moderation  -> blocked chat messages, for admins
+router.get('/:id/moderation', requireAuth, requireAdmin, async (req, res) => {
+  const blocked = await ChatMessage.find({ matchId: req.match._id, blocked: true })
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .lean();
+  const total = await ChatMessage.countDocuments({ matchId: req.match._id });
+  res.json({
+    totalMessages: total,
+    blockedCount: await ChatMessage.countDocuments({ matchId: req.match._id, blocked: true }),
+    blocked: blocked.map((m) => ({
+      id: String(m._id),
+      userName: m.userName,
+      text: m.text,
+      reason: m.blockReason,
+      createdAt: m.createdAt,
+    })),
+  });
+});
 
 // POST /api/matches/:id/simulate  { action: "ball" | "restart" | "speed", speedMs }
 router.post('/:id/simulate', requireAuth, requireAdmin, async (req, res) => {

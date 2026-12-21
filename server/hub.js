@@ -10,6 +10,7 @@
 //   5. The fan is now "live" and gets every new ball directly.
 import { WebSocketServer } from 'ws';
 import { Ball } from './models.js';
+import { stats } from './stats.js';
 
 // matchId -> Set of connected sockets
 const rooms = new Map();
@@ -78,6 +79,8 @@ async function handleConnection(socket, req) {
     for (const ball of missedBalls) {
       sendBall(socket, ball);
     }
+    stats.replays += 1;
+    stats.ballsReplayed += missedBalls.length;
   }
 
   // Now send whatever arrived live while we were replaying.
@@ -107,6 +110,7 @@ function sendToSocket(socket, message) {
 function sendJson(socket, message) {
   if (socket.readyState === socket.OPEN) {
     socket.send(JSON.stringify(message));
+    stats.messagesSent += 1;
   }
 }
 
@@ -115,6 +119,7 @@ function sendJson(socket, message) {
 export function broadcastLocal(matchId, message) {
   const room = rooms.get(matchId);
   if (!room) return;
+  const started = Date.now();
   for (const socket of room) {
     if (socket.catchingUp) {
       socket.queue.push(message);
@@ -122,6 +127,18 @@ export function broadcastLocal(matchId, message) {
       sendToSocket(socket, message);
     }
   }
+  // Measure how long it took to send a ball to every fan on this server.
+  if (message.type === 'ball') {
+    stats.ballsBroadcast += 1;
+    stats.lastFanOutMs = Date.now() - started;
+    stats.maxFanOutMs = Math.max(stats.maxFanOutMs, stats.lastFanOutMs);
+  }
+}
+
+export function countAllViewers() {
+  let total = 0;
+  for (const room of rooms.values()) total += room.size;
+  return total;
 }
 
 export function countViewers(matchId) {
