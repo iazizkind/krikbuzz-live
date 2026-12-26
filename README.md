@@ -13,6 +13,33 @@ scoreboard, read AI commentary, predict the next over, chat, and "Ask the match"
 
 ---
 
+**Design, data model and trade-offs:** [ARCHITECTURE.md](ARCHITECTURE.md)
+
+## Test logins
+
+| Where | Role | How to log in |
+|---|---|---|
+| Live site | Fan | Sign up with any email and a password of 6 or more characters. The email is not checked. |
+| Your computer | Fan | Sign up the same way. |
+| Your computer | Admin | `admin@krikbuzz.test` / `admin12345`, from `.env.example` |
+
+Watching the match, the scorecard, the leaderboard and "Ask the match" need no login.
+
+## Feature status
+
+| Requirement | Status | Notes |
+|---|---|---|
+| M1 Auth and roles | Done | Roles are checked on the server |
+| M2 Live feed | Done | Every ball stored with a `seq` |
+| M3 Realtime and replay | Done | Tested with 50 clients on the live site |
+| M4 Predictions | Done | Locking, 10/3 points, live leaderboard |
+| M5 Fan chat | Done | 5 messages per 10 s, AI moderation |
+| M6 AI commentary and Ask | Done | On the free AI plan, some balls keep the template line |
+| M7 Product quality | Done | Mobile-first, with loading, empty and error states |
+| G1 Two servers with Redis | Built | The live site runs one server, so Redis is off there |
+| G2 Innings summary | Done | 3 highlights |
+| Bonus: PWA, wicket alerts, voice Ask | Built | Not yet tested on a real phone |
+
 ## Run it on your computer
 
 ```bash
@@ -131,7 +158,7 @@ server/
   stats.js        live counters for /api/stats
 client/src/
   App.jsx, useLiveMatch.js (WebSocket + reconnect), components/*
-tests/            unit.test.js, api.test.js
+tests/            unit.test.js, api.test.js, commentary-fallback.test.js
 scripts/          load-test.js
 ```
 
@@ -228,9 +255,9 @@ simulator. If the leader dies, another server takes over.
 
 ## Proof that it works
 
-**Tests:** 39 automated tests (`npm test`) cover the scoring maths, the AI
+**Tests:** 40 automated tests (`npm test`) cover the scoring maths, the AI
 guardrails, every contract endpoint, roles, duplicate and locked predictions,
-the chat rate limit and moderation, and WebSocket replay. They run on every push
+the chat rate limit and moderation, WebSocket replay, and broken WebSocket data. They run on every push
 (GitHub Actions, see the badge).
 
 **Load test** (`npm run load-test -- http://localhost:3000 50 25`), 50 WebSocket
@@ -272,3 +299,21 @@ answers the number check rejected.
 - **Admin dashboard:** simulator controls, live server stats, and every blocked
   chat message with the reason.
 - **AI innings summary** with 3 highlights when each innings ends (G2).
+
+## AI usage log
+
+**AI used to build it:** Claude Code (Anthropic) was used throughout. It wrote most
+of the code, tests and documents from the author's instructions.
+
+| Part | What AI did | What the author decided or did |
+|---|---|---|
+| Planning | Explained the brief and suggested a design | Chose Node.js, MongoDB, plain CSS and simple code |
+| Server and website | Wrote the code | Ran the app and checked it in the browser |
+| Tests | Wrote and ran the tests and the load test | |
+| AI models | Compared models on real balls | Chose to use Groq only |
+| Deployment | Wrote the Render config and helped find errors | Set up Atlas, Render, Groq and UptimeRobot |
+| Bug fixing | Found and fixed a crash caused by broken WebSocket data | Approved the release |
+
+**AI used inside the app:** Groq models write commentary and innings summaries,
+answer "Ask the match" and moderate chat. See
+[AI models and free-tier limits](#ai-models-and-free-tier-limits).
