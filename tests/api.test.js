@@ -313,6 +313,18 @@ describe('websocket', () => {
   });
 });
 
+describe('broken websocket data', () => {
+  it('a broken message closes that fan only, the server keeps running', async () => {
+    const fan = new WebSocket(`ws://localhost:${port}/ws?matchId=demo`);
+    fan.on('error', () => {});
+    const closed = new Promise((resolve) => fan.on('close', resolve));
+    await new Promise((resolve) => fan.on('open', resolve));
+    fan._socket.write(Buffer.from([0xff, 0x80, 0, 0, 0, 0])); // not a valid WebSocket message
+    await closed;
+    expect((await request(server).get('/api/health')).status).toBe(200);
+  });
+});
+
 describe('upgrades: stats, moderation, push', () => {
   it('GET /api/stats shows live numbers', async () => {
     const res = await request(server).get('/api/stats');

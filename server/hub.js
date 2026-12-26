@@ -20,6 +20,10 @@ export function startHub(httpServer) {
   wss = new WebSocketServer({ server: httpServer, path: '/ws' });
 
   wss.on('connection', (socket, req) => {
+    // A fan sent broken data or lost the connection badly. Without this
+    // handler, one bad message would crash the whole server.
+    socket.on('error', (err) => console.error('WebSocket error:', err.message));
+
     handleConnection(socket, req).catch((err) => {
       console.error('WebSocket connection error:', err.message);
       socket.close(1011, 'Server error');
