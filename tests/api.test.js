@@ -313,6 +313,21 @@ describe('websocket', () => {
   });
 });
 
+describe('simulator recovery', () => {
+  it('keeps bowling after another server saved a ball with the next number', async () => {
+    await bowlOneBall();
+    const last = await Ball.findOne({ matchId: 'demo' }).sort({ seq: -1 }).lean();
+    // During a Render update the old server is still bowling for a few seconds.
+    const { _id, ...fields } = last;
+    await Ball.create({ ...fields, seq: last.seq + 1 });
+
+    await bowlOneBall(); // this number is taken, so this one fails
+    await bowlOneBall(); // this one must work again
+    const newest = await Ball.findOne({ matchId: 'demo' }).sort({ seq: -1 }).lean();
+    expect(newest.seq).toBe(last.seq + 2);
+  });
+});
+
 describe('broken websocket data', () => {
   it('a broken message closes that fan only, the server keeps running', async () => {
     const fan = new WebSocket(`ws://localhost:${port}/ws?matchId=demo`);

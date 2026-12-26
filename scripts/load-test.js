@@ -96,7 +96,8 @@ async function main() {
   }
   console.log(`Reconnect test: client #1 got ${r.length} balls, ${gapFree ? 'NO gaps, in order ✓' : 'GAPS FOUND ✗'}`);
 
-  const pass = complete === checked && worstSpread < 1000 && gapFree;
+  // No balls at all means the live match has stopped, so that is a failure.
+  const pass = checked > 0 && r.length > 0 && complete === checked && worstSpread < 1000 && gapFree;
   console.log(pass ? '\nPASS ✓' : '\nFAIL ✗');
   process.exit(pass ? 0 : 1);
 }

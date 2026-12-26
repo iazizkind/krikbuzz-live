@@ -52,6 +52,7 @@ let lastGame = 0; // last game number
 let state = null; // the game being played right now
 let timer = null;
 let busy = false; // true while a ball is being saved
+let needsReload = false; // true after a failed save: read the last seq again
 let intervalMs = config.ballIntervalMs;
 
 function pickOutcome() {
@@ -191,11 +192,21 @@ function makeNextBall() {
   return ball;
 }
 
+// Finds the last saved ball, so we continue from the right numbers.
+async function loadLastBall() {
+  const lastBall = await Ball.findOne({ matchId }).sort({ seq: -1 });
+  seq = lastBall ? lastBall.seq : 0;
+  lastGame = lastBall ? lastBall.game : 0;
+  state = null; // a fresh game starts on the next ball
+  needsReload = false;
+}
+
 // Makes one ball, saves it and sends it to everyone.
 export async function bowlOneBall() {
   if (busy) return; // the previous ball is still being saved
   busy = true;
   try {
+    if (needsReload) await loadLastBall();
     const ball = makeNextBall();
     const overRuns = state.overRuns;
     if (ball.overEnd || ball.inningsEnd) state.overRuns = 0;
@@ -223,10 +234,12 @@ export async function bowlOneBall() {
       );
     }
   } catch (err) {
-    // Something went wrong (e.g. database down). Start a clean new game
-    // on the next tick so our memory never disagrees with the database.
+    // Something went wrong: the database is down, or another server already
+    // used this seq (this happens for a few seconds while Render updates the
+    // site). Read the last ball again next time and start a clean new game,
+    // so our memory never disagrees with the database.
     console.error('Could not bowl a ball:', err.message);
-    state = null;
+    needsReload = true;
   } finally {
     busy = false;
   }
@@ -235,10 +248,7 @@ export async function bowlOneBall() {
 export async function startSimulator(id = 'demo') {
   matchId = id;
   // Continue the sequence numbers from where the database left off.
-  const lastBall = await Ball.findOne({ matchId }).sort({ seq: -1 });
-  seq = lastBall ? lastBall.seq : 0;
-  lastGame = lastBall ? lastBall.game : 0;
-  state = null; // a fresh game starts on the first tick
+  await loadLastBall();
 
   stopSimulator();
   timer = setInterval(bowlOneBall, intervalMs);

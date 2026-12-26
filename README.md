@@ -255,7 +255,7 @@ simulator. If the leader dies, another server takes over.
 
 ## Proof that it works
 
-**Tests:** 40 automated tests (`npm test`) cover the scoring maths, the AI
+**Tests:** 41 automated tests (`npm test`) cover the scoring maths, the AI
 guardrails, every contract endpoint, roles, duplicate and locked predictions,
 the chat rate limit and moderation, WebSocket replay, and broken WebSocket data. They run on every push
 (GitHub Actions, see the badge).
