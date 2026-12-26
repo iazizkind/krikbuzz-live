@@ -10,7 +10,7 @@ import { createApp } from '../server/app.js';
 import { Match, User, Ball, Prediction } from '../server/models.js';
 import { startHub, stopHub, broadcastLocal } from '../server/hub.js';
 import { startPubSub, stopPubSub } from '../server/pubsub.js';
-import { startSimulator, stopSimulator, bowlOneBall, runControl } from '../server/simulator.js';
+import { startSimulator, stopSimulator, bowlOneBall, runControl, deleteOldBalls } from '../server/simulator.js';
 import { buildScorecard } from '../server/scoreboard.js';
 import { resetRateLimits } from '../server/rateLimit.js';
 import { setupPush } from '../server/push.js';
@@ -325,6 +325,27 @@ describe('simulator recovery', () => {
     await bowlOneBall(); // this one must work again
     const newest = await Ball.findOne({ matchId: 'demo' }).sort({ seq: -1 }).lean();
     expect(newest.seq).toBe(last.seq + 2);
+  });
+});
+
+describe('clean-up of old balls', () => {
+  it('keeps the latest 20 games and never touches another match', async () => {
+    const balls = [];
+    for (let game = 1; game <= 25; game++) {
+      balls.push({ matchId: 'cleanup-a', seq: game, game });
+      balls.push({ matchId: 'cleanup-b', seq: game, game });
+    }
+    await Ball.insertMany(balls);
+
+    await deleteOldBalls('cleanup-a', 25);
+    const left = await Ball.find({ matchId: 'cleanup-a' }).sort({ seq: 1 }).lean();
+    expect(left.length).toBe(20);
+    expect(left[0].game).toBe(6);
+    expect(await Ball.countDocuments({ matchId: 'cleanup-b' })).toBe(25);
+
+    await deleteOldBalls('cleanup-a', 25); // running it again deletes nothing more
+    expect(await Ball.countDocuments({ matchId: 'cleanup-a' })).toBe(20);
+    await Ball.deleteMany({ matchId: { $in: ['cleanup-a', 'cleanup-b'] } });
   });
 });
 

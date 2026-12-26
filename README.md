@@ -30,7 +30,7 @@ Watching the match, the scorecard, the leaderboard and "Ask the match" need no l
 | Requirement | Status | Notes |
 |---|---|---|
 | M1 Auth and roles | Done | Roles are checked on the server |
-| M2 Live feed | Done | Every ball stored with a `seq` |
+| M2 Live feed | Done | Every ball stored with a `seq`; the latest 20 games are kept |
 | M3 Realtime and replay | Done | Tested with 50 clients on the live site |
 | M4 Predictions | Done | Locking, 10/3 points, live leaderboard |
 | M5 Fan chat | Done | 5 messages per 10 s, AI moderation |
@@ -168,6 +168,8 @@ Every ball gets the next `seq` (1, 2, 3, …). A **unique index on
 in `scoreboard.js` → `applyBall()`. The simulator uses it for the live score on
 each ball, and the scorecard API rebuilds the same numbers from the stored balls.
 Overs count **legal balls only**: wides and no-balls add runs but not balls.
+The demo match never ends, so the server keeps the latest 20 games and deletes
+older balls. The `seq` numbers keep going up and are never reused.
 
 ### 2. How a reconnecting fan gets missed balls (M3)
 1. The browser always remembers the last `seq` it received.
@@ -255,9 +257,10 @@ simulator. If the leader dies, another server takes over.
 
 ## Proof that it works
 
-**Tests:** 41 automated tests (`npm test`) cover the scoring maths, the AI
+**Tests:** 42 automated tests (`npm test`) cover the scoring maths, the AI
 guardrails, every contract endpoint, roles, duplicate and locked predictions,
-the chat rate limit and moderation, WebSocket replay, and broken WebSocket data. They run on every push
+the chat rate limit and moderation, WebSocket replay, broken WebSocket data, and
+the clean-up of old balls. They run on every push
 (GitHub Actions, see the badge).
 
 **Load test** (`npm run load-test -- http://localhost:3000 50 25`), 50 WebSocket

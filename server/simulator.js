@@ -192,6 +192,16 @@ function makeNextBall() {
   return ball;
 }
 
+// The demo match never ends, so old balls would pile up and make
+// "send me every ball" very slow. We keep only the latest games.
+const GAMES_TO_KEEP = 20;
+
+export async function deleteOldBalls(id, latestGame) {
+  const oldestToKeep = latestGame - GAMES_TO_KEEP + 1;
+  const result = await Ball.deleteMany({ matchId: id, game: { $lt: oldestToKeep } });
+  if (result.deletedCount > 0) console.log(`Clean-up: deleted ${result.deletedCount} old balls`);
+}
+
 // Finds the last saved ball, so we continue from the right numbers.
 async function loadLastBall() {
   const lastBall = await Ball.findOne({ matchId }).sort({ seq: -1 });
@@ -225,6 +235,9 @@ export async function bowlOneBall() {
         console.error('Scoring predictions failed:', err.message)
       );
     }
+    if (ball.matchEnd) {
+      deleteOldBalls(matchId, ball.game).catch((err) => console.error('Clean-up failed:', err.message));
+    }
     if (ball.isWicket) {
       sendWicketPush(ball).catch((err) => console.error('Wicket push failed:', err.message));
     }
@@ -249,6 +262,7 @@ export async function startSimulator(id = 'demo') {
   matchId = id;
   // Continue the sequence numbers from where the database left off.
   await loadLastBall();
+  deleteOldBalls(matchId, lastGame).catch((err) => console.error('Clean-up failed:', err.message));
 
   stopSimulator();
   timer = setInterval(bowlOneBall, intervalMs);

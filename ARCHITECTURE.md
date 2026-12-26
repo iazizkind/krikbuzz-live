@@ -86,6 +86,7 @@ never mix with new ones.
 | Template line first, AI line later | The live feed never waits for the AI | A line can change shortly after it appears |
 | Number check on AI answers | Rejects any number that isn't in our data | It can't catch a real number used in the wrong way |
 | JWT login tokens | The server doesn't store sessions | A token can't be cancelled before it expires (7 days) |
+| Keep only the latest 20 games | Loading every ball stays fast | Older balls can't be replayed |
 | Redis is optional | One server doesn't need it | It must be set up before adding a second server |
 
 ## Known limits
@@ -94,8 +95,10 @@ never mix with new ones.
   into the page could read it.
 - There is no limit on repeated login attempts, and no "forgot password".
 - The chat rate limit is kept in memory, so it is counted separately on each server.
+- Only the latest 20 games of balls are kept (over an hour of play), so a fan who
+  was away longer can't replay the older ones.
 - A client that connects with `since=0` is sent every stored ball. A real product
-  would cap the replay and send the scorecard instead.
+  would send the scorecard instead.
 - The free AI plan has daily limits. When they run out, commentary uses template
   lines and "Ask the match" uses rule-based answers.
 
